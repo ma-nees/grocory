@@ -6,22 +6,18 @@ import {
   UserRound,
   MapPin,
   ShoppingBag,
-  Heart,
   Bell,
   Gift,
-  UsersRound,
   LifeBuoy,
   Settings,
   Plus,
   ArrowRight,
-  Copy,
   Check,
   Trash2,
-  Ticket,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ProductGrid, Empty, Modal, Status } from "@/components/dovan/shared";
+import { Modal, Status } from "@/components/dovan/shared";
 import { productImages } from "@/components/dovan/images";
 import { useDemo } from "@/lib/dovan/store";
 import { money, type DemoOrder } from "@/lib/dovan/catalog";
@@ -30,11 +26,8 @@ export const accountPages = [
   ["profile", "My profile", UserRound],
   ["addresses", "Saved addresses", MapPin],
   ["orders", "My orders", ShoppingBag],
-  ["favorites", "Favorites", Heart],
   ["notifications", "Notifications", Bell],
   ["rewards", "Dovan rewards", Gift],
-  ["rewards-shop", "Rewards shop", Ticket],
-  ["referrals", "Refer a friend", UsersRound],
   ["support", "Help & support", LifeBuoy],
   ["settings", "Settings", Settings],
 ] as const;
@@ -42,10 +35,8 @@ export const accountPages = [
 export function AccountView({ section }: { section: string }) {
   const {
     products,
-    favorites,
     orders,
     points,
-    setPoints,
     profile,
     setProfile,
     location,
@@ -102,11 +93,10 @@ export function AccountView({ section }: { section: string }) {
   ]);
   const [ticketModal, setTicketModal] = useState(false);
   const [ticketDetail, setTicketDetail] = useState<(typeof tickets)[number] | null>(null);
-  const [redeemed, setRedeemed] = useState<string[]>([]);
   const [preference, setPreference] = useState({ email: true, sms: false, offers: true });
 
   return (
-    <main className="container-dovan pt-6">
+    <main className="container-dovan">
       <div className="account-layout">
         <aside>
           <div className="flex gap-3 items-center pb-5 mb-4 border-b border-border">
@@ -133,11 +123,9 @@ export function AccountView({ section }: { section: string }) {
             {accountPages.find((p) => p[0] === section)?.[1] ?? "My account"}
           </h1>
           <p className="page-subtitle mb-7">
-            {section === "favorites"
-              ? "A little collection of the things you love."
-              : section === "rewards"
-                ? "Every fresh find brings a little more goodness."
-                : "Your everyday details, all in one place."}
+            {section === "rewards"
+              ? "Every fresh find brings a little more goodness."
+              : "Your everyday details, all in one place."}
           </p>
 
           {section === "profile" ? (
@@ -155,15 +143,10 @@ export function AccountView({ section }: { section: string }) {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-6 text-center">
+                <div className="flex w-full sm:w-auto items-center justify-around sm:justify-start gap-6 text-center pt-3 sm:pt-0 border-t sm:border-t-0 border-border">
                   <div>
                     <strong className="block text-base">{orders.length}</strong>
                     <span className="text-[11px] text-muted-foreground">Orders</span>
-                  </div>
-                  <div className="h-7 w-px bg-border" />
-                  <div>
-                    <strong className="block text-base">{favorites.length}</strong>
-                    <span className="text-[11px] text-muted-foreground">Favorites</span>
                   </div>
                   <div className="h-7 w-px bg-border" />
                   <div>
@@ -245,7 +228,7 @@ export function AccountView({ section }: { section: string }) {
             </div>
           ) : section === "addresses" ? (
             <>
-              <div className="flex justify-between mb-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <p className="text-xs text-muted-foreground">Your favorite delivery spots.</p>
                 <Button size="sm" onClick={() => setAddressModal(true)}>
                   <Plus />
@@ -277,16 +260,6 @@ export function AccountView({ section }: { section: string }) {
                 </div>
               ))}
             </>
-          ) : section === "favorites" ? (
-            favorites.length ? (
-              <ProductGrid products={products.filter((p) => favorites.includes(p.id))} />
-            ) : (
-              <Empty
-                title="Your favorites are waiting"
-                text="Tap the heart on a product to keep your favorite fresh finds here."
-                icon={Heart}
-              />
-            )
           ) : section === "orders" ? (
             <>
               <div className="tabs">
@@ -314,7 +287,7 @@ export function AccountView({ section }: { section: string }) {
                       </div>
                       <Status value={o.status} />
                     </div>
-                    <div className="flex gap-3 items-center mt-5">
+                    <div className="flex flex-wrap gap-3 items-center mt-5">
                       {o.items.slice(0, 3).map((item) => {
                         const p = products.find((prod) => prod.id === item.id);
                         return p ? (
@@ -389,19 +362,13 @@ export function AccountView({ section }: { section: string }) {
             </>
           ) : section === "rewards" ? (
             <>
-              <div className="bg-secondary p-7 rounded-lg flex justify-between gap-5 items-center">
+              <div className="bg-secondary p-5 sm:p-7 rounded-lg flex flex-col-reverse sm:flex-row justify-between gap-5 items-start sm:items-center">
                 <div>
                   <span className="text-xs text-primary font-semibold">YOUR DOVAN POINTS</span>
                   <h2 className="text-4xl text-primary mt-3">{points.toLocaleString()}</h2>
                   <p className="text-xs text-muted-foreground mt-3">
                     A little reward for choosing everyday goodness.
                   </p>
-                  <Button asChild className="mt-5">
-                    <Link href="/account/rewards-shop">
-                      Explore rewards
-                      <ArrowRight />
-                    </Link>
-                  </Button>
                 </div>
                 <Gift size={64} strokeWidth={1.2} className="text-primary" />
               </div>
@@ -423,83 +390,9 @@ export function AccountView({ section }: { section: string }) {
                 </div>
               ))}
             </>
-          ) : section === "rewards-shop" ? (
-            <>
-              <div className="status mb-5">Your balance: {points} points</div>
-              <div className="grid sm:grid-cols-3 gap-4">
-                {[
-                  ["Free delivery", "250", "Save the delivery fee on your next order."],
-                  ["Rs. 100 off", "500", "A little treat for your next fresh basket."],
-                  ["Rs. 250 off", "1000", "More of the goodness you love."],
-                ].map(([title, cost, desc]) => {
-                  const amount = Number(cost);
-                  const used = redeemed.includes(title ?? "");
-                  return (
-                    <div className="record-card" key={title}>
-                      <Gift size={30} className="text-primary mb-4" />
-                      <h3>{title}</h3>
-                      <p className="text-xs text-muted-foreground mt-3 leading-6">{desc}</p>
-                      <strong className="block mt-5 text-primary text-sm">{cost} points</strong>
-                      <Button
-                        className="w-full mt-5"
-                        variant="outline"
-                        disabled={used || points < amount}
-                        onClick={() => {
-                          setPoints(points - amount);
-                          setRedeemed([...redeemed, title ?? ""]);
-                          toast.success(`${title} redeemed! Demo reward code: FRESH${amount}`);
-                        }}
-                      >
-                        {used ? "Redeemed" : "Redeem reward"}
-                        <Check />
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          ) : section === "referrals" ? (
-            <>
-              <div className="bg-peach p-8 rounded-lg">
-                <UsersRound size={35} className="text-primary" />
-                <h2 className="text-2xl mt-5">Good things are better shared.</h2>
-                <p className="text-sm text-muted-foreground mt-4 max-w-lg leading-7">
-                  Invite a friend to Dovan. When they place their first order, you both receive 200
-                  demo reward points.
-                </p>
-                <div className="flex gap-3 mt-6 max-w-sm">
-                  <input aria-label="Referral code" value="DOVAN-ABISHEK" readOnly />
-                  <Button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText("DOVAN-ABISHEK");
-                        toast.success("Referral code copied.");
-                      } catch {
-                        toast.info("Your referral code: DOVAN-ABISHEK");
-                      }
-                    }}
-                  >
-                    <Copy />
-                    Copy
-                  </Button>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-4 mt-6">
-                {[
-                  ["Friends invited", "3"],
-                  ["Successful referrals", "2"],
-                  ["Points earned", "400"],
-                ].map(([label, val]) => (
-                  <div className="record-card" key={label}>
-                    <p className="text-[10px] text-muted-foreground">{label}</p>
-                    <strong className="text-xl block mt-3">{val}</strong>
-                  </div>
-                ))}
-              </div>
-            </>
           ) : section === "support" ? (
             <>
-              <div className="flex justify-between items-center mb-6">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
                 <p className="text-sm text-muted-foreground">
                   A little help, whenever you need it.
                 </p>

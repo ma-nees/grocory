@@ -4,11 +4,8 @@ export const accountSectionLabels: Record<string, string> = {
   profile: "My profile",
   addresses: "Saved addresses",
   orders: "My orders",
-  favorites: "Favorites",
   notifications: "Notifications",
   rewards: "Dovan rewards",
-  "rewards-shop": "Rewards shop",
-  referrals: "Refer a friend",
   support: "Help & support",
   settings: "Settings",
 };

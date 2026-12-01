@@ -30,7 +30,7 @@ import { useDemo } from "@/lib/dovan/store";
 import { money } from "@/lib/dovan/catalog";
 
 export function ProductDetailView({ id }: { id: string }) {
-  const { products, add, favorites, favorite } = useDemo();
+  const { products, add, startDirectBuy, favorites, favorite } = useDemo();
   const [quantity, setQuantity] = useState(1);
   const [gallery, setGallery] = useState(0);
 
@@ -92,21 +92,30 @@ export function ProductDetailView({ id }: { id: string }) {
           </div>
           <p className="text-xs">Price per {p.unit} · Inclusive of all taxes</p>
           <p className="text-sm mt-6 mb-7">{p.description}</p>
-          <div className="border-t border-border pt-6">
-            <div className="flex items-center gap-4 mb-5">
-              <span className="text-xs">Quantity</span>
-              <Quantity
-                value={quantity}
-                onChange={(n) => setQuantity(Math.max(1, Math.min(p.stock, quantity + n)))}
-              />
+          <div className="border-t border-border pt-5">
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-medium text-muted-foreground">Quantity</span>
+                <Quantity
+                  value={quantity}
+                  onChange={(n) => setQuantity(Math.max(1, Math.min(p.stock, quantity + n)))}
+                />
+              </div>
               <Button
-                variant="ghost"
-                size="icon"
+                type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => favorite(id)}
                 aria-label="Favorite product"
-                className={liked ? "text-destructive" : ""}
+                aria-pressed={liked}
+                className={`h-9 gap-1.5 px-3 ${
+                  liked
+                    ? "border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    : "text-muted-foreground"
+                }`}
               >
-                <Heart fill={liked ? "currentColor" : "none"} />
+                <Heart size={15} fill={liked ? "currentColor" : "none"} />
+                <span className="text-xs">{liked ? "Saved" : "Save"}</span>
               </Button>
             </div>
             <div className="flex gap-3">
@@ -114,8 +123,15 @@ export function ProductDetailView({ id }: { id: string }) {
                 <ShoppingCart />
                 Add to cart
               </Button>
-              <Button variant="outline" className="h-11 flex-1" asChild>
-                <Link href="/checkout" onClick={() => add(id, quantity)}>
+              <Button
+                variant="outline"
+                className={`h-11 flex-1 ${!p.stock ? "pointer-events-none opacity-50" : ""}`}
+                asChild
+              >
+                <Link
+                  href={`/checkout?buyNow=${encodeURIComponent(id)}&qty=${quantity}`}
+                  onClick={() => startDirectBuy(id, quantity)}
+                >
                   Buy now
                   <ArrowRight />
                 </Link>

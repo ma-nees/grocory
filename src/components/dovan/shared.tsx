@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowRight,
   Bell,
@@ -37,7 +46,6 @@ import {
 import { useDemo } from "@/lib/dovan/store";
 import { cartTotal, money, type Product } from "@/lib/dovan/catalog";
 import { productImages } from "./images";
-import { toast } from "sonner";
 
 export type ShopSearch = {
   q?: string;
@@ -134,10 +142,12 @@ export function Modal({
 }
 
 export function Header() {
-  const { cart, products, profile, add } = useDemo();
+  const { cart, products, favorites, profile, add } = useDemo();
   const [search, setSearch] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsMounted, setNotificationsMounted] = useState(false);
+  const [bellAnimating, setBellAnimating] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState([
     {
       id: 1,
@@ -151,7 +161,36 @@ export function Header() {
     },
   ]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    if (notificationsOpen) {
+      setNotificationsMounted(true);
+      return;
+    }
+    if (!notificationsMounted) return;
+    const timer = window.setTimeout(() => {
+      setNotificationsMounted(false);
+    }, 360);
+    return () => window.clearTimeout(timer);
+  }, [notificationsOpen, notificationsMounted]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNotificationsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [notificationsOpen]);
+
+  useEffect(() => {
+    if (mobileSearchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [mobileSearchOpen]);
   const totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
   const cartItems = products.filter((p) => (cart[p.id] ?? 0) > 0);
   const subtotal = cartTotal(cart, products);
@@ -159,13 +198,14 @@ export function Header() {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-top-header bg-background border-b border-border">
         <div className="container-dovan header-main">
           <Brand />
           <form
-            className="searchbox"
+            className={`searchbox${mobileSearchOpen ? " mobile-open" : ""}`}
             onSubmit={(e) => {
               e.preventDefault();
+              setMobileSearchOpen(false);
               router.push(shopHref({ q: search }));
             }}
           >
@@ -173,21 +213,50 @@ export function Header() {
               <Search size={15} />
             </button>
             <input
+              ref={searchInputRef}
               aria-label="Search products"
               placeholder="Search groceries..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <button
+              type="button"
+              className="searchbox-close"
+              aria-label="Close search"
+              onClick={() => setMobileSearchOpen(false)}
+            >
+              <X size={15} />
+            </button>
           </form>
           <div className="header-actions">
+            <button
+              type="button"
+              className="header-action mobile-search-trigger cursor-pointer"
+              aria-label={mobileSearchOpen ? "Close search" : "Search products"}
+              aria-expanded={mobileSearchOpen}
+              onClick={() => {
+                setMobileSearchOpen((open) => !open);
+                setNotificationsOpen(false);
+                setAccountOpen(false);
+              }}
+            >
+              {mobileSearchOpen ? <X size={21} /> : <Search size={21} />}
+            </button>
             <div className="relative">
               <button
                 type="button"
-                className="header-action cursor-pointer"
+                className={`header-action cursor-pointer${bellAnimating ? " bell-swing" : ""}`}
                 aria-label="Notifications"
+                aria-expanded={notificationsOpen}
+                aria-controls="dovan-notifications-panel"
                 onClick={() => {
-                  setNotificationsOpen(!notificationsOpen);
+                  const next = !notificationsOpen;
+                  setNotificationsOpen(next);
                   setAccountOpen(false);
+                  if (next) {
+                    setBellAnimating(false);
+                    requestAnimationFrame(() => setBellAnimating(true));
+                  }
                 }}
               >
                 <span className="relative inline-flex shrink-0">
@@ -197,52 +266,78 @@ export function Header() {
                   )}
                 </span>
               </button>
-              {notificationsOpen && (
-                <div className="absolute right-0 top-10 z-50 w-64 border border-border bg-background p-3 rounded-md shadow-sm">
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
-                    <strong className="text-xs">Notifications</strong>
-                    {unreadNotifications.length > 0 && (
-                      <button
-                        type="button"
-                        className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
-                        onClick={() => setUnreadNotifications([])}
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                  {unreadNotifications.length ? (
-                    <div className="space-y-1 mb-2">
-                      {unreadNotifications.map((item) => (
-                        <Link
-                          key={item.id}
-                          href="/account/notifications"
-                          className="block p-2 rounded hover:bg-muted"
-                          onClick={() => setNotificationsOpen(false)}
-                        >
-                          <p className="text-xs font-medium">{item.title}</p>
-                          <span className="text-[10px] text-muted-foreground">{item.time}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground py-3 text-center">
-                      You&apos;re all caught up.
-                    </p>
-                  )}
-                  <Link
-                    href="/account/notifications"
-                    className="block text-center text-xs font-medium pt-2 border-t border-border hover:opacity-75"
+              {notificationsMounted && (
+                <>
+                  <div
+                    className="notifications-backdrop"
+                    data-state={notificationsOpen ? "open" : "closed"}
+                    aria-hidden="true"
                     onClick={() => setNotificationsOpen(false)}
+                  />
+                  <div
+                    id="dovan-notifications-panel"
+                    role="region"
+                    aria-label="Notifications"
+                    data-state={notificationsOpen ? "open" : "closed"}
+                    onAnimationEnd={(e) => {
+                      if (e.target === e.currentTarget && !notificationsOpen) {
+                        setNotificationsMounted(false);
+                      }
+                    }}
+                    className="notifications-panel absolute right-0 top-10 z-50 w-64 border border-border bg-background p-3 rounded-lg shadow-lg"
                   >
-                    View all notifications
-                  </Link>
-                </div>
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
+                      <strong className="text-xs">Notifications</strong>
+                      {unreadNotifications.length > 0 && (
+                        <button
+                          type="button"
+                          className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                          onClick={() => setUnreadNotifications([])}
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    {unreadNotifications.length ? (
+                      <div className="space-y-1 mb-2">
+                        {unreadNotifications.map((item, idx) => (
+                          <Link
+                            key={item.id}
+                            href="/account/notifications"
+                            style={{ "--item-index": idx } as React.CSSProperties}
+                            className="notifications-item block p-2 rounded hover:bg-muted"
+                            onClick={() => setNotificationsOpen(false)}
+                          >
+                            <p className="text-xs font-medium">{item.title}</p>
+                            <span className="text-[10px] text-muted-foreground">{item.time}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground py-3 text-center">
+                        You&apos;re all caught up.
+                      </p>
+                    )}
+                    <Link
+                      href="/account/notifications"
+                      className="block text-center text-xs font-medium pt-2 border-t border-border hover:opacity-75"
+                      onClick={() => setNotificationsOpen(false)}
+                    >
+                      View all notifications
+                    </Link>
+                  </div>
+                </>
               )}
             </div>
+            <Link className="header-action favorites" href="/wishlist" aria-label="Wishlist">
+              <span className="relative inline-flex shrink-0">
+                <Heart size={21} />
+                {favorites.length > 0 && <b className="counter">{favorites.length}</b>}
+              </span>
+            </Link>
             <button
               type="button"
-              className="header-action cursor-pointer"
+              className="header-action cart cursor-pointer"
               aria-label="Shopping cart"
               onClick={() => {
                 setAccountOpen(false);
@@ -266,12 +361,6 @@ export function Header() {
                 }}
               >
                 <UserRound size={21} />
-                <span className="label text-left">
-                  <span className="block text-[10px] font-normal text-muted-foreground">
-                    Hello, {profile.name.split(" ")[0] || "there"}
-                  </span>
-                  <span className="text-xs font-medium">My account</span>
-                </span>
               </button>
               {accountOpen && (
                 <div className="absolute right-0 top-10 z-50 w-44 border border-border bg-background p-2 rounded-md shadow-sm">
@@ -302,7 +391,6 @@ export function Header() {
           </div>
         </div>
       </header>
-      <div className="site-header-spacer" aria-hidden="true" />
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
         <SheetContent side="right" className="flex flex-col w-full sm:max-w-md p-0 gap-0">
           <SheetHeader className="px-6 py-5 border-b border-border text-left">
@@ -407,35 +495,9 @@ export function Header() {
 }
 
 export function Footer() {
-  const [email, setEmail] = useState("");
   return (
     <footer className="footer">
       <div className="container-dovan">
-        <div className="newsletter">
-          <div>
-            <h3>A little freshness in your inbox.</h3>
-            <p>Be the first to know about fresh arrivals, special offers, and more.</p>
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              toast.success("You’re on the list! Thank you for subscribing.");
-              setEmail("");
-            }}
-          >
-            <input
-              aria-label="Newsletter email"
-              placeholder="Your email address"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <Button type="submit" className="h-11">
-              Subscribe <ArrowRight />
-            </Button>
-          </form>
-        </div>
         <div className="footer-grid">
           <div>
             <Brand />
@@ -443,7 +505,7 @@ export function Footer() {
               Your everyday essentials, thoughtfully chosen. Fresh groceries and a little more joy,
               delivered to your door.
             </p>
-            <div className="flex gap-2 text-primary text-xs">
+            <div className="footer-location">
               <MapPin size={15} /> Kathmandu, Nepal
             </div>
           </div>
@@ -465,13 +527,11 @@ export function Footer() {
             <h4>Grow with us</h4>
             <Link href="/seller/overview">Become a seller</Link>
             <Link href="/delivery/overview">Delivery partners</Link>
-            <Link href="/account/referrals">Refer a friend</Link>
             <Link href="/admin/overview">Admin center</Link>
           </div>
         </div>
         <div className="footer-bottom">
           <span>© 2026 Dovan. All rights reserved.</span>
-          <span>Demo storefront · All products, prices, and records are demonstration data.</span>
           <span className="flex items-center gap-2">
             <ShieldCheck size={13} /> Safe & secure shopping
           </span>
@@ -483,6 +543,11 @@ export function Footer() {
 
 export function MobileNav() {
   const pathname = usePathname() ?? "/";
+  const { favorites, cart } = useDemo();
+  const favoritesCount = new Set(favorites).size;
+  const cartCount = Object.values(cart).reduce((sum, qty) => sum + (qty > 0 ? qty : 0), 0);
+  const formatBadge = (count: number) => (count > 99 ? "99+" : String(count));
+
   return (
     <nav className="mobile-nav">
       <Link href="/" className={pathname === "/" ? "active" : ""}>
@@ -493,11 +558,32 @@ export function MobileNav() {
         <Grid2X2 />
         Shop
       </Link>
+      <Link href="/wishlist" className={pathname === "/wishlist" ? "active" : ""}>
+        <span className="mobile-nav-icon">
+          <Heart />
+          {favoritesCount > 0 && (
+            <b className="counter mobile-nav-counter" aria-label={`${favoritesCount} wishlist items`}>
+              {formatBadge(favoritesCount)}
+            </b>
+          )}
+        </span>
+        Wishlist
+      </Link>
       <Link href="/cart" className={pathname === "/cart" ? "active" : ""}>
-        <ShoppingBag />
+        <span className="mobile-nav-icon">
+          <ShoppingBag />
+          {cartCount > 0 && (
+            <b className="counter mobile-nav-counter" aria-label={`${cartCount} items in cart`}>
+              {formatBadge(cartCount)}
+            </b>
+          )}
+        </span>
         Cart
       </Link>
-      <Link href="/account/profile" className={pathname.startsWith("/account") ? "active" : ""}>
+      <Link
+        href="/account/profile"
+        className={pathname.startsWith("/account") ? "active" : ""}
+      >
         <UserRound />
         Account
       </Link>
@@ -505,23 +591,48 @@ export function MobileNav() {
   );
 }
 
-export function ProductCard({ product: p }: { product: Product }) {
-  const { add, favorite, favorites, cart } = useDemo();
-  const liked = favorites.includes(p.id);
+type ProductCardInnerProps = {
+  product: Product;
+  liked: boolean;
+  inCart: boolean;
+  onAdd: (id: string) => void;
+  onFavorite: (id: string) => void;
+  cardRef?: (el: HTMLElement | null) => void;
+};
+
+const ProductCardInner = memo(function ProductCardInner({
+  product: p,
+  liked,
+  inCart,
+  onAdd,
+  onFavorite,
+  cardRef,
+}: ProductCardInnerProps) {
   return (
-    <article className="product-card">
+    <article className="product-card" ref={cardRef}>
       {p.badge && <span className="product-badge">{p.badge}</span>}
-      <Button
-        size="icon"
-        variant="ghost"
+      <button
+        type="button"
         className={`favorite ${liked ? "is-favorite" : ""}`}
         aria-label={`${liked ? "Remove" : "Add"} ${p.name} ${liked ? "from" : "to"} favorites`}
-        onClick={() => favorite(p.id)}
+        aria-pressed={liked}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onFavorite(p.id);
+        }}
       >
-        <Heart size={15} fill={liked ? "currentColor" : "none"} />
-      </Button>
+        <Heart size={20} strokeWidth={1.9} fill={liked ? "currentColor" : "none"} />
+      </button>
       <Link href={`/product/${p.id}`} className="product-image">
-        <img src={productImages[p.image]} alt={p.name} loading="lazy" width={220} height={220} />
+        <img
+          src={productImages[p.image]}
+          alt={p.name}
+          loading="lazy"
+          decoding="async"
+          width={220}
+          height={220}
+        />
       </Link>
       <p className="category">{p.category}</p>
       <Link href={`/product/${p.id}`}>
@@ -533,31 +644,147 @@ export function ProductCard({ product: p }: { product: Product }) {
         <span>{p.rating}</span>
         <span className="text-muted-foreground">({p.reviews})</span>
       </div>
-      <div className="flex justify-between items-center mt-3 gap-1">
+      <div className="flex justify-between items-center mt-auto pt-1 gap-1.5">
         <div className="product-price">
           {money(p.price)}
-          <del>{money(p.original)}</del>
+          {p.original > p.price && <del>{money(p.original)}</del>}
         </div>
         <Button
           className="add-small"
           size="icon"
           variant="secondary"
-          onClick={() => add(p.id)}
+          onClick={() => onAdd(p.id)}
           aria-label={`Add ${p.name} to cart`}
           disabled={p.stock === 0}
         >
-          {cart[p.id] ? <Check size={13} /> : <Plus size={14} />}
+          {inCart ? <Check size={13} /> : <Plus size={14} />}
         </Button>
       </div>
     </article>
   );
+});
+
+export function ProductCard({
+  product: p,
+  cardRef,
+}: {
+  product: Product;
+  cardRef?: (el: HTMLElement | null) => void;
+}) {
+  const { add, favorite, favorites, cart } = useDemo();
+  return (
+    <ProductCardInner
+      product={p}
+      liked={favorites.includes(p.id)}
+      inCart={Boolean(cart[p.id])}
+      onAdd={add}
+      onFavorite={favorite}
+      cardRef={cardRef}
+    />
+  );
 }
 
+const FLIP_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+const FLIP_DURATION_MS = 200;
+const ENTER_DURATION_MS = 180;
+
 export function ProductGrid({ products }: { products: Product[] }) {
+  const { add, favorite, favorites, cart } = useDemo();
+  const favoritesSet = useMemo(() => new Set(favorites), [favorites]);
+  const itemRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const refCallbacks = useRef<Map<string, (el: HTMLElement | null) => void>>(new Map());
+  const prevRectsRef = useRef<Map<string, { left: number; top: number }>>(new Map());
+  const hasMountedRef = useRef(false);
+
+  const getItemRef = useCallback((id: string) => {
+    let cb = refCallbacks.current.get(id);
+    if (!cb) {
+      cb = (el: HTMLElement | null) => {
+        if (el) {
+          itemRefs.current.set(id, el);
+        } else {
+          itemRefs.current.delete(id);
+        }
+      };
+      refCallbacks.current.set(id, cb);
+    }
+    return cb;
+  }, []);
+
+  useLayoutEffect(() => {
+    const scrollX = window.scrollX || 0;
+    const scrollY = window.scrollY || 0;
+    const prefersReducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const nextRects = new Map<string, { left: number; top: number }>();
+
+    for (const product of products) {
+      const el = itemRefs.current.get(product.id);
+      if (!el) continue;
+
+      if (typeof el.getAnimations === "function") {
+        for (const anim of el.getAnimations()) {
+          anim.cancel();
+        }
+      }
+
+      const rect = el.getBoundingClientRect();
+      const docLeft = rect.left + scrollX;
+      const docTop = rect.top + scrollY;
+      nextRects.set(product.id, { left: docLeft, top: docTop });
+
+      if (!hasMountedRef.current || prefersReducedMotion || typeof el.animate !== "function") {
+        continue;
+      }
+
+      const prev = prevRectsRef.current.get(product.id);
+      if (prev) {
+        const dx = prev.left - docLeft;
+        const dy = prev.top - docTop;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          el.animate(
+            [
+              { transform: `translate3d(${dx}px, ${dy}px, 0)`, opacity: 0.9 },
+              { transform: "translate3d(0, 0, 0)", opacity: 1 },
+            ],
+            {
+              duration: FLIP_DURATION_MS,
+              easing: FLIP_EASING,
+            },
+          );
+        }
+      } else {
+        el.animate(
+          [
+            { transform: "translate3d(0, 8px, 0)", opacity: 0 },
+            { transform: "translate3d(0, 0, 0)", opacity: 1 },
+          ],
+          {
+            duration: ENTER_DURATION_MS,
+            easing: FLIP_EASING,
+          },
+        );
+      }
+    }
+
+    prevRectsRef.current = nextRects;
+    hasMountedRef.current = true;
+  }, [products]);
+
   return (
     <div className="product-grid">
       {products.map((p) => (
-        <ProductCard product={p} key={p.id} />
+        <ProductCardInner
+          key={p.id}
+          product={p}
+          liked={favoritesSet.has(p.id)}
+          inCart={Boolean(cart[p.id])}
+          onAdd={add}
+          onFavorite={favorite}
+          cardRef={getItemRef(p.id)}
+        />
       ))}
     </div>
   );
@@ -595,9 +822,29 @@ export function Quantity({
   value: number;
   onChange: (amount: number) => void;
 }) {
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(value));
+    }
+  }, [value, focused]);
+
+  const commitValue = (raw: string) => {
+    const cleaned = raw.replace(/\D/g, "");
+    setDraft(cleaned);
+    if (!cleaned) return;
+    const next = Number(cleaned);
+    if (next >= 1 && next !== value) {
+      onChange(next - value);
+    }
+  };
+
   return (
     <div className="quantity">
       <Button
+        type="button"
         variant="ghost"
         size="icon"
         aria-label="Decrease quantity"
@@ -605,8 +852,30 @@ export function Quantity({
       >
         <Minus size={12} />
       </Button>
-      <span>{value}</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        aria-label="Quantity"
+        value={focused ? draft : String(value)}
+        onFocus={(e) => {
+          setFocused(true);
+          setDraft(String(value));
+          e.currentTarget.select();
+        }}
+        onChange={(e) => commitValue(e.target.value)}
+        onBlur={() => {
+          setFocused(false);
+          setDraft(String(value));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.currentTarget.blur();
+          }
+        }}
+      />
       <Button
+        type="button"
         variant="ghost"
         size="icon"
         aria-label="Increase quantity"

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { CheckoutView } from "@/components/dovan/checkout-view";
 import { pageMetadata } from "@/lib/dovan/meta";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = pageMetadata(
 );
 
 export default function CheckoutPage() {
-  return <CheckoutView />;
+  return (
+    <Suspense fallback={<main className="container-dovan pt-6" />}>
+      <CheckoutView />
+    </Suspense>
+  );
 }
