@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" fill="none">
+  <g transform="translate(4, 4) scale(0.75)">
+    <rect width="64" height="64" rx="16" fill="#22965B"/>
+    <path d="M22 25C22 17.5 28 13 36 13C36 20.5 30 25 22 25Z" fill="#FFFFFF"/>
+    <circle cx="42.5" cy="17.5" r="4" fill="#F5B038"/>
+    <path d="M15 29H49L45.5 47.5C44.9 50.7 42.1 53 38.8 53H25.2C21.9 53 19.1 50.7 18.5 47.5L15 29Z" fill="#FFFFFF"/>
+    <path d="M26 36.5V45M32 36.5V45M38 36.5V45" stroke="#22965B" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <text x="64" y="39" font-family="Manrope, DM Sans, system-ui, -apple-system, sans-serif" font-size="34" font-weight="800" letter-spacing="-0.8" fill="#FFFFFF">dovan</text>
+  <circle cx="171" cy="34.5" r="4" fill="#F5B038"/>
+</svg>

@@ -68,8 +68,31 @@ export function shopHref(search?: ShopSearch): string {
 export function Brand() {
   return (
     <Link href="/" className="brand" aria-label="Dovan home">
-      dovan
-      <span className="brand-dot" />
+      <svg
+        className="brand-mark"
+        viewBox="0 0 64 64"
+        fill="none"
+        aria-hidden="true"
+      >
+        <rect className="brand-mark-bg" width="64" height="64" rx="16" fill="#126B40" />
+        <path d="M22 25C22 17.5 28 13 36 13C36 20.5 30 25 22 25Z" fill="#FFFFFF" />
+        <circle cx="42.5" cy="17.5" r="4" fill="var(--warning)" />
+        <path
+          d="M15 29H49L45.5 47.5C44.9 50.7 42.1 53 38.8 53H25.2C21.9 53 19.1 50.7 18.5 47.5L15 29Z"
+          fill="#FFFFFF"
+        />
+        <path
+          className="brand-mark-cutout"
+          d="M26 36.5V45M32 36.5V45M38 36.5V45"
+          stroke="#126B40"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="brand-wordmark">
+        dovan
+        <span className="brand-dot" />
+      </span>
     </Link>
   );
 }
