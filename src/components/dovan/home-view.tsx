@@ -14,15 +14,6 @@ import {
 import { useDemo } from "@/lib/dovan/store";
 import { categoryPhotographyAssets } from "@/components/dovan/images";
 
-const quickFilterCategories = [
-  "All",
-  "Fruits & Vegetables",
-  "Dairy & Eggs",
-  "Bakery",
-  "Beverages",
-  "Snacks & Sweets",
-] as const;
-
 const photoCategories = [
   {
     name: "Fruits & Vegetables",
@@ -149,18 +140,13 @@ function CategoryPhotoCard({
 
 export function HomeView() {
   const { products, heroSlides } = useDemo();
-  const [activeCategory, setActiveCategory] = useState<string>("All");
 
   const activeSlides = useMemo(() => {
     const publishedSlides = heroSlides.filter((s) => s.status === "Published");
     return publishedSlides.length > 0 ? publishedSlides : heroSlides.slice(0, 1);
   }, [heroSlides]);
 
-  const todaysChoices = useMemo(() => {
-    if (activeCategory === "All") return products.slice(0, 6);
-    const filtered = products.filter((p) => p.category === activeCategory);
-    return (filtered.length > 0 ? filtered : products).slice(0, 6);
-  }, [products, activeCategory]);
+  const todaysChoices = useMemo(() => products.slice(0, 6), [products]);
 
   const specialDeals = useMemo(
     () =>
@@ -204,29 +190,7 @@ export function HomeView() {
               <SectionHeading
                 title="Today’s choices"
                 subtitle="Fresh favorites, handpicked for your everyday."
-                search={activeCategory !== "All" ? { category: activeCategory } : {}}
               />
-              <div
-                className="home-category-pills"
-                role="tablist"
-                aria-label="Filter today's choices by category"
-              >
-                {quickFilterCategories.map((cat) => {
-                  const selected = activeCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      className={`home-category-pill${selected ? " is-active" : ""}`}
-                      onClick={() => setActiveCategory(cat)}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
-              </div>
               <ProductGrid products={todaysChoices} stagger revealed={revealed} priorityCount={6} />
             </>
           )}

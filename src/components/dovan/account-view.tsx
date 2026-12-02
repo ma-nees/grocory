@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import {
   UserRound,
   MapPin,
@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, Modal, Status } from "@/components/dovan/shared";
 import { productImages } from "@/components/dovan/images";
 import { useDemo } from "@/lib/dovan/store";
-import { money, type DemoOrder } from "@/lib/dovan/catalog";
+import { money, type DemoOrder, type Product } from "@/lib/dovan/catalog";
 
 export const accountPages = [
   ["profile", "My profile", UserRound],
@@ -31,6 +31,207 @@ export const accountPages = [
   ["support", "Help & support", LifeBuoy],
   ["settings", "Settings", Settings],
 ] as const;
+
+const ORDER_FILTER_TABS = ["All orders", "Preparing", "Delivered"] as const;
+type OrderFilterTab = (typeof ORDER_FILTER_TABS)[number];
+
+const OrderCard = memo(function OrderCard({
+  order: o,
+  productsById,
+  onReorder,
+  onSelectOrder,
+}: {
+  order: DemoOrder;
+  productsById: Map<string, Product>;
+  onReorder: (order: DemoOrder) => void;
+  onSelectOrder: (order: DemoOrder) => void;
+}) {
+  const { totalUnits, matchedProducts, summaryText, extraCount } = useMemo(() => {
+    let units = 0;
+    const matched: Product[] = [];
+    for (const item of o.items) {
+      units += item.quantity;
+      const prod = productsById.get(item.id);
+      if (prod) matched.push(prod);
+    }
+    return {
+      totalUnits: units,
+      matchedProducts: matched,
+      summaryText: matched
+        .slice(0, 2)
+        .map((p) => p.name)
+        .join(", "),
+      extraCount: Math.max(0, matched.length - 2),
+    };
+  }, [o.items, productsById]);
+
+  return (
+    <article className="order-card">
+      <div className="order-card-head">
+        <div>
+          <strong className="text-sm font-bold">{o.id}</strong>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {o.date} · {totalUnits} {totalUnits === 1 ? "item" : "items"}
+          </p>
+        </div>
+        <Status value={o.status} />
+      </div>
+
+      <div className="order-card-body">
+        <div className="order-card-thumbs">
+          {matchedProducts.slice(0, 3).map((p) => (
+            <span key={p.id} className="order-card-thumb">
+              <img
+                src={productImages[p.image]}
+                alt={p.name}
+                width={40}
+                height={40}
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
+          ))}
+          {matchedProducts.length > 3 && (
+            <span className="order-card-more">+{matchedProducts.length - 3}</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-foreground truncate">
+            {summaryText}
+            {extraCount > 0 ? ` + ${extraCount} more` : ""}
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-1 truncate">
+            {o.address} · {o.payment}
+          </p>
+        </div>
+      </div>
+
+      <div className="order-card-footer">
+        <div>
+          <span className="text-[11px] text-muted-foreground block">Total</span>
+          <strong className="text-sm font-bold">{money(o.total)}</strong>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs text-primary"
+            onClick={() => onReorder(o)}
+          >
+            Reorder
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs"
+            onClick={() => onSelectOrder(o)}
+          >
+            View details
+            <ArrowRight size={13} />
+          </Button>
+        </div>
+      </div>
+    </article>
+  );
+});
+
+const OrdersSection = memo(function OrdersSection({
+  orders,
+  products,
+  onAdd,
+  onSelectOrder,
+}: {
+  orders: DemoOrder[];
+  products: Product[];
+  onAdd: (id: string, amount?: number, notify?: boolean) => void;
+  onSelectOrder: (order: DemoOrder) => void;
+}) {
+  const [tab, setTab] = useState<OrderFilterTab>("All orders");
+
+  const productsById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products],
+  );
+
+  const orderCounts = useMemo(() => {
+    const counts: Record<OrderFilterTab, number> = {
+      "All orders": orders.length,
+      Preparing: 0,
+      Delivered: 0,
+    };
+    for (const o of orders) {
+      if (o.status === "Preparing") counts.Preparing += 1;
+      else if (o.status === "Delivered") counts.Delivered += 1;
+    }
+    return counts;
+  }, [orders]);
+
+  const filteredOrders = useMemo(() => {
+    if (tab === "All orders") return orders;
+    return orders.filter((o) => o.status === tab);
+  }, [orders, tab]);
+
+  const handleTabClick = useCallback((nextTab: OrderFilterTab) => {
+    setTab((prev) => (prev === nextTab ? prev : nextTab));
+  }, []);
+
+  const handleReorder = useCallback(
+    (orderItem: DemoOrder) => {
+      orderItem.items.forEach((item) => onAdd(item.id, item.quantity, false));
+      toast.success(`Added items from ${orderItem.id} to your basket.`);
+    },
+    [onAdd],
+  );
+
+  return (
+    <>
+      <div className="orders-tabs" role="tablist" aria-label="Filter orders by status">
+        {ORDER_FILTER_TABS.map((t) => {
+          const active = tab === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`orders-tab${active ? " active" : ""}`}
+              onClick={() => handleTabClick(t)}
+            >
+              <span>{t}</span>
+              <span className="orders-tab-count">{orderCounts[t]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="orders-list-stage" role="tabpanel" aria-label={tab}>
+        <div key={tab} className="orders-list-panel">
+          {!filteredOrders.length ? (
+            <Empty
+              title="No orders here yet"
+              text="When you place an order, it will appear right here."
+              icon={ShoppingBag}
+            />
+          ) : (
+            <div className="space-y-3.5">
+              {filteredOrders.map((o) => (
+                <OrderCard
+                  key={o.id}
+                  order={o}
+                  productsById={productsById}
+                  onReorder={handleReorder}
+                  onSelectOrder={onSelectOrder}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+});
 
 export function AccountView({ section }: { section: string }) {
   const {
@@ -62,7 +263,6 @@ export function AccountView({ section }: { section: string }) {
   ]);
   const [addressModal, setAddressModal] = useState(false);
   const [order, setOrder] = useState<DemoOrder | null>(null);
-  const [tab, setTab] = useState("All orders");
   const [notifications, setNotifications] = useState([
     {
       id: 1,
@@ -262,132 +462,12 @@ export function AccountView({ section }: { section: string }) {
               ))}
             </>
           ) : section === "orders" ? (
-            <>
-              <div className="orders-tabs" role="tablist" aria-label="Filter orders by status">
-                {(["All orders", "Preparing", "Delivered"] as const).map((t) => {
-                  const count =
-                    t === "All orders"
-                      ? orders.length
-                      : orders.filter((o) => o.status === t).length;
-                  const active = tab === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      className={`orders-tab${active ? " active" : ""}`}
-                      onClick={() => setTab(t)}
-                    >
-                      <span>{t}</span>
-                      <span className="orders-tab-count">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {(() => {
-                const filteredOrders = orders.filter(
-                  (o) => tab === "All orders" || o.status === tab,
-                );
-                if (!filteredOrders.length) {
-                  return (
-                    <Empty
-                      title="No orders here yet"
-                      text="When you place an order, it will appear right here."
-                      icon={ShoppingBag}
-                    />
-                  );
-                }
-                return (
-                  <div className="space-y-3.5">
-                    {filteredOrders.map((o) => {
-                      const totalUnits = o.items.reduce((sum, item) => sum + item.quantity, 0);
-                      const matchedProducts = o.items
-                        .map((item) => products.find((prod) => prod.id === item.id))
-                        .filter((p): p is NonNullable<typeof p> => Boolean(p));
-                      const summaryText = matchedProducts
-                        .slice(0, 2)
-                        .map((p) => p.name)
-                        .join(", ");
-                      const extraCount = Math.max(0, matchedProducts.length - 2);
-                      return (
-                        <article className="order-card" key={o.id}>
-                          <div className="order-card-head">
-                            <div>
-                              <strong className="text-sm font-bold">{o.id}</strong>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
-                                {o.date} · {totalUnits} {totalUnits === 1 ? "item" : "items"}
-                              </p>
-                            </div>
-                            <Status value={o.status} />
-                          </div>
-
-                          <div className="order-card-body">
-                            <div className="order-card-thumbs">
-                              {matchedProducts.slice(0, 3).map((p) => (
-                                <span key={p.id} className="order-card-thumb">
-                                  <img
-                                    src={productImages[p.image]}
-                                    alt={p.name}
-                                    width={40}
-                                    height={40}
-                                  />
-                                </span>
-                              ))}
-                              {matchedProducts.length > 3 && (
-                                <span className="order-card-more">
-                                  +{matchedProducts.length - 3}
-                                </span>
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-medium text-foreground truncate">
-                                {summaryText}
-                                {extraCount > 0 ? ` + ${extraCount} more` : ""}
-                              </p>
-                              <p className="text-[11px] text-muted-foreground mt-1 truncate">
-                                {o.address} · {o.payment}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="order-card-footer">
-                            <div>
-                              <span className="text-[11px] text-muted-foreground block">Total</span>
-                              <strong className="text-sm font-bold">{money(o.total)}</strong>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 text-xs text-primary"
-                                onClick={() => {
-                                  o.items.forEach((item) => add(item.id, item.quantity, false));
-                                  toast.success(`Added items from ${o.id} to your basket.`);
-                                }}
-                              >
-                                Reorder
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 text-xs"
-                                onClick={() => setOrder(o)}
-                              >
-                                View details
-                                <ArrowRight size={13} />
-                              </Button>
-                            </div>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </>
+            <OrdersSection
+              orders={orders}
+              products={products}
+              onAdd={add}
+              onSelectOrder={setOrder}
+            />
           ) : section === "notifications" ? (
             <>
               <div className="flex justify-end mb-3">

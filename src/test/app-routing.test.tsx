@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/jest-globals";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { DemoProvider, useDemo } from "@/lib/dovan/store";
+import { AccountView } from "@/components/dovan/account-view";
 import { CartView } from "@/components/dovan/cart-view";
 import { CheckoutView } from "@/components/dovan/checkout-view";
 import { HomeView } from "@/components/dovan/home-view";
@@ -377,17 +378,12 @@ describe("Next.js storefront views & routing helpers", () => {
     }
   });
 
-  it("switches homepage quick-filter categories without reload and shows Add-to-Cart feedback", () => {
+  it("shows Add-to-Cart feedback on homepage product cards", () => {
     render(
       <DemoProvider>
         <HomeView />
       </DemoProvider>,
     );
-
-    const dairyTab = screen.getByRole("tab", { name: "Dairy & Eggs" });
-    expect(dairyTab).toHaveAttribute("aria-selected", "false");
-    fireEvent.click(dairyTab);
-    expect(dairyTab).toHaveAttribute("aria-selected", "true");
 
     const avocado = initialProducts[0];
     if (!avocado) throw new Error("Expected initialProducts[0] to exist");
