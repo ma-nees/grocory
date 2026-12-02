@@ -166,6 +166,12 @@
   align-items: center;
   min-height: 33px;
 }
+.site-top-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--background);
+}
 .site-header {
   position: fixed;
   top: 0;
@@ -1589,12 +1595,6 @@
   }
 }
 @media (max-width: 767px) {
-  .site-top-header {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: var(--background);
-  }
   .container-dovan {
     width: calc(100% - 32px);
   }
