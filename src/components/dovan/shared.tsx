@@ -853,6 +853,7 @@ export function ProductGrid({
   const itemRefs = useRef<Map<string, HTMLElement>>(new Map());
   const refCallbacks = useRef<Map<string, (el: HTMLElement | null) => void>>(new Map());
   const prevRectsRef = useRef<Map<string, { left: number; top: number }>>(new Map());
+  const activeFlipAnimsRef = useRef<Map<string, Animation>>(new Map());
   const hasMountedRef = useRef(false);
 
   const getItemRef = useCallback((id: string) => {
@@ -883,10 +884,10 @@ export function ProductGrid({
       const el = itemRefs.current.get(product.id);
       if (!el) continue;
 
-      if (typeof el.getAnimations === "function") {
-        for (const anim of el.getAnimations()) {
-          anim.cancel();
-        }
+      const activeAnim = activeFlipAnimsRef.current.get(product.id);
+      if (activeAnim) {
+        activeAnim.cancel();
+        activeFlipAnimsRef.current.delete(product.id);
       }
 
       const rect = el.getBoundingClientRect();
@@ -903,7 +904,7 @@ export function ProductGrid({
         const dx = prev.left - docLeft;
         const dy = prev.top - docTop;
         if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-          el.animate(
+          const anim = el.animate(
             [
               { transform: `translate3d(${dx}px, ${dy}px, 0)`, opacity: 0.9 },
               { transform: "translate3d(0, 0, 0)", opacity: 1 },
@@ -913,9 +914,10 @@ export function ProductGrid({
               easing: FLIP_EASING,
             },
           );
+          if (anim) activeFlipAnimsRef.current.set(product.id, anim);
         }
       } else {
-        el.animate(
+        const anim = el.animate(
           [
             { transform: "translate3d(0, 8px, 0)", opacity: 0 },
             { transform: "translate3d(0, 0, 0)", opacity: 1 },
@@ -925,6 +927,7 @@ export function ProductGrid({
             easing: FLIP_EASING,
           },
         );
+        if (anim) activeFlipAnimsRef.current.set(product.id, anim);
       }
     }
 
