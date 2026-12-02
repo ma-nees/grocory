@@ -7,7 +7,7 @@ import { CheckoutView } from "@/components/dovan/checkout-view";
 import { HomeView } from "@/components/dovan/home-view";
 import { ProductDetailView } from "@/components/dovan/product-detail-view";
 import { WishlistView } from "@/components/dovan/wishlist-view";
-import { MobileNav, ProductCard, ProductGrid, shopHref } from "@/components/dovan/shared";
+import { MobileNav, ProductCard, ProductGrid, ProductGridSkeleton, shopHref } from "@/components/dovan/shared";
 import { initialProducts } from "@/lib/dovan/catalog";
 
 let mockSearchParams = new URLSearchParams();
@@ -375,5 +375,33 @@ describe("Next.js storefront views & routing helpers", () => {
       HTMLElement.prototype.animate = originalAnimate;
       HTMLElement.prototype.getBoundingClientRect = originalGetBCR;
     }
+  });
+
+  it("switches homepage quick-filter categories without reload and shows Add-to-Cart feedback", () => {
+    render(
+      <DemoProvider>
+        <HomeView />
+      </DemoProvider>,
+    );
+
+    const dairyTab = screen.getByRole("tab", { name: "Dairy & Eggs" });
+    expect(dairyTab).toHaveAttribute("aria-selected", "false");
+    fireEvent.click(dairyTab);
+    expect(dairyTab).toHaveAttribute("aria-selected", "true");
+
+    const avocado = initialProducts[0];
+    if (!avocado) throw new Error("Expected initialProducts[0] to exist");
+    const addButtons = screen.getAllByRole("button", {
+      name: new RegExp(`Add ${avocado.name} to cart`, "i"),
+    });
+    fireEvent.click(addButtons[0]!);
+    expect(screen.getByRole("status")).toHaveTextContent("Added");
+  });
+
+  it("renders accessible skeleton placeholders via ProductGridSkeleton", () => {
+    render(<ProductGridSkeleton count={4} />);
+    const grid = screen.getByLabelText("Loading products");
+    expect(grid).toHaveAttribute("aria-busy", "true");
+    expect(grid.querySelectorAll(".product-card--skeleton")).toHaveLength(4);
   });
 });

@@ -1,2 +1,2 @@
-const mockAsset = "test-file-stub";
+const mockAsset = "/test-file-stub.jpg";
 export default mockAsset;

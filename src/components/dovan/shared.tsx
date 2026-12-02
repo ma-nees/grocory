@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -10,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -45,7 +47,8 @@ import {
 } from "@/components/ui/sheet";
 import { useDemo } from "@/lib/dovan/store";
 import { cartTotal, money, type Product } from "@/lib/dovan/catalog";
-import { productImages } from "./images";
+import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { productImageAssets, productImages } from "./images";
 
 export type ShopSearch = {
   q?: string;
@@ -63,6 +66,47 @@ export function shopHref(search?: ShopSearch): string {
   if (search.sort) params.set("sort", search.sort);
   const qs = params.toString();
   return qs ? `/shop?${qs}` : "/shop";
+}
+
+export function AnimatedCounter({
+  count,
+  className = "counter",
+  ariaLabel,
+  display,
+}: {
+  count: number;
+  className?: string;
+  ariaLabel?: string;
+  display?: string;
+}) {
+  const prevRef = useRef(count);
+  const [popping, setPopping] = useState(false);
+
+  useEffect(() => {
+    if (prevRef.current !== count && count > 0) {
+      setPopping(false);
+      const raf = window.requestAnimationFrame(() => setPopping(true));
+      const timer = window.setTimeout(() => setPopping(false), 260);
+      prevRef.current = count;
+      return () => {
+        window.cancelAnimationFrame(raf);
+        window.clearTimeout(timer);
+      };
+    }
+    prevRef.current = count;
+    return undefined;
+  }, [count]);
+
+  if (count <= 0) return null;
+
+  return (
+    <b
+      className={`${className}${popping ? " counter-pop" : ""}`}
+      aria-label={ariaLabel}
+    >
+      {display ?? count}
+    </b>
+  );
 }
 
 export function Brand() {
@@ -355,7 +399,7 @@ export function Header() {
             <Link className="header-action favorites" href="/wishlist" aria-label="Wishlist">
               <span className="relative inline-flex shrink-0">
                 <Heart size={21} />
-                {favorites.length > 0 && <b className="counter">{favorites.length}</b>}
+                <AnimatedCounter count={favorites.length} />
               </span>
             </Link>
             <button
@@ -370,7 +414,7 @@ export function Header() {
             >
               <span className="relative inline-flex shrink-0">
                 <ShoppingCart size={21} />
-                {totalItems > 0 && <b className="counter">{totalItems}</b>}
+                <AnimatedCounter count={totalItems} />
               </span>
             </button>
             <div className="relative">
@@ -584,22 +628,24 @@ export function MobileNav() {
       <Link href="/wishlist" className={pathname === "/wishlist" ? "active" : ""}>
         <span className="mobile-nav-icon">
           <Heart />
-          {favoritesCount > 0 && (
-            <b className="counter mobile-nav-counter" aria-label={`${favoritesCount} wishlist items`}>
-              {formatBadge(favoritesCount)}
-            </b>
-          )}
+          <AnimatedCounter
+            count={favoritesCount}
+            className="counter mobile-nav-counter"
+            ariaLabel={`${favoritesCount} wishlist items`}
+            display={formatBadge(favoritesCount)}
+          />
         </span>
         Wishlist
       </Link>
       <Link href="/cart" className={pathname === "/cart" ? "active" : ""}>
         <span className="mobile-nav-icon">
           <ShoppingBag />
-          {cartCount > 0 && (
-            <b className="counter mobile-nav-counter" aria-label={`${cartCount} items in cart`}>
-              {formatBadge(cartCount)}
-            </b>
-          )}
+          <AnimatedCounter
+            count={cartCount}
+            className="counter mobile-nav-counter"
+            ariaLabel={`${cartCount} items in cart`}
+            display={formatBadge(cartCount)}
+          />
         </span>
         Cart
       </Link>
@@ -621,6 +667,9 @@ type ProductCardInnerProps = {
   onAdd: (id: string) => void;
   onFavorite: (id: string) => void;
   cardRef?: (el: HTMLElement | null) => void;
+  index?: number;
+  stagger?: boolean;
+  priority?: boolean;
 };
 
 const ProductCardInner = memo(function ProductCardInner({
@@ -630,9 +679,45 @@ const ProductCardInner = memo(function ProductCardInner({
   onAdd,
   onFavorite,
   cardRef,
+  index = 0,
+  stagger = false,
+  priority = false,
 }: ProductCardInnerProps) {
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current !== null) {
+        window.clearTimeout(addedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleAddClick = () => {
+    onAdd(p.id);
+    setJustAdded(true);
+    if (addedTimerRef.current !== null) {
+      window.clearTimeout(addedTimerRef.current);
+    }
+    addedTimerRef.current = window.setTimeout(() => {
+      setJustAdded(false);
+    }, 950);
+  };
+
+  const imageAsset =
+    productImageAssets[p.image] ?? productImages[p.image] ?? "/test-file-stub.jpg";
+  const cardStyle = stagger
+    ? ({ "--stagger-index": Math.min(index, 11) } as CSSProperties)
+    : undefined;
+
   return (
-    <article className="product-card" ref={cardRef}>
+    <article
+      className={`product-card${stagger ? " product-card--stagger" : ""}`}
+      ref={cardRef}
+      style={cardStyle}
+    >
       {p.badge && <span className="product-badge">{p.badge}</span>}
       <button
         type="button"
@@ -648,13 +733,19 @@ const ProductCardInner = memo(function ProductCardInner({
         <Heart size={20} strokeWidth={1.9} fill={liked ? "currentColor" : "none"} />
       </button>
       <Link href={`/product/${p.id}`} className="product-image">
-        <img
-          src={productImages[p.image]}
+        {!imgLoaded && <span className="product-image-skeleton" aria-hidden="true" />}
+        <Image
+          src={imageAsset}
           alt={p.name}
-          loading="lazy"
-          decoding="async"
           width={220}
           height={220}
+          sizes="(max-width: 767px) 160px, (max-width: 1100px) 200px, 220px"
+          loading={priority ? "eager" : "lazy"}
+          priority={priority}
+          decoding="async"
+          className={imgLoaded ? "is-loaded" : ""}
+          onLoad={() => setImgLoaded(true)}
+          onError={() => setImgLoaded(true)}
         />
       </Link>
       <p className="category">{p.category}</p>
@@ -667,25 +758,60 @@ const ProductCardInner = memo(function ProductCardInner({
         <span>{p.rating}</span>
         <span className="text-muted-foreground">({p.reviews})</span>
       </div>
-      <div className="flex justify-between items-center mt-auto pt-1 gap-1.5">
+      <div className="flex justify-between items-center mt-auto pt-1 gap-1.5 relative">
         <div className="product-price">
           {money(p.price)}
           {p.original > p.price && <del>{money(p.original)}</del>}
         </div>
-        <Button
-          className="add-small"
-          size="icon"
-          variant="secondary"
-          onClick={() => onAdd(p.id)}
-          aria-label={`Add ${p.name} to cart`}
-          disabled={p.stock === 0}
-        >
-          {inCart ? <Check size={13} /> : <Plus size={14} />}
-        </Button>
+        <div className="relative inline-flex items-center">
+          {justAdded && (
+            <span className="added-feedback" role="status" aria-live="polite">
+              Added
+            </span>
+          )}
+          <Button
+            className={`add-small${inCart ? " is-in-cart" : ""}${justAdded ? " is-just-added" : ""}`}
+            size="icon"
+            variant="secondary"
+            onClick={handleAddClick}
+            aria-label={`Add ${p.name} to cart`}
+            disabled={p.stock === 0}
+          >
+            {inCart || justAdded ? <Check size={13} /> : <Plus size={14} />}
+          </Button>
+        </div>
       </div>
     </article>
   );
 });
+
+export function ProductCardSkeleton() {
+  return (
+    <div className="product-card product-card--skeleton" aria-hidden="true">
+      <div className="product-image">
+        <span className="product-image-skeleton" />
+      </div>
+      <span className="skeleton-line skeleton-line--xs" />
+      <span className="skeleton-line skeleton-line--title" />
+      <span className="skeleton-line skeleton-line--sm" />
+      <span className="skeleton-line skeleton-line--xs" />
+      <div className="flex justify-between items-center mt-auto pt-2 gap-1.5">
+        <span className="skeleton-line skeleton-line--price" />
+        <span className="skeleton-btn" />
+      </div>
+    </div>
+  );
+}
+
+export function ProductGridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="product-grid" aria-busy="true" aria-label="Loading products">
+      {Array.from({ length: count }).map((_, idx) => (
+        <ProductCardSkeleton key={idx} />
+      ))}
+    </div>
+  );
+}
 
 export function ProductCard({
   product: p,
@@ -711,7 +837,17 @@ const FLIP_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 const FLIP_DURATION_MS = 200;
 const ENTER_DURATION_MS = 180;
 
-export function ProductGrid({ products }: { products: Product[] }) {
+export function ProductGrid({
+  products,
+  stagger = false,
+  revealed = true,
+  priorityCount = 0,
+}: {
+  products: Product[];
+  stagger?: boolean;
+  revealed?: boolean;
+  priorityCount?: number;
+}) {
   const { add, favorite, favorites, cart } = useDemo();
   const favoritesSet = useMemo(() => new Set(favorites), [favorites]);
   const itemRefs = useRef<Map<string, HTMLElement>>(new Map());
@@ -797,8 +933,10 @@ export function ProductGrid({ products }: { products: Product[] }) {
   }, [products]);
 
   return (
-    <div className="product-grid">
-      {products.map((p) => (
+    <div
+      className={`product-grid${stagger ? " product-grid--stagger" : ""}${revealed ? " is-revealed" : ""}`}
+    >
+      {products.map((p, idx) => (
         <ProductCardInner
           key={p.id}
           product={p}
@@ -807,9 +945,33 @@ export function ProductGrid({ products }: { products: Product[] }) {
           onAdd={add}
           onFavorite={favorite}
           cardRef={getItemRef(p.id)}
+          index={idx}
+          stagger={stagger}
+          priority={idx < priorityCount}
         />
       ))}
     </div>
+  );
+}
+
+export function RevealSection({
+  className = "",
+  initialVisible = false,
+  children,
+}: {
+  className?: string;
+  initialVisible?: boolean;
+  children: ReactNode | ((revealed: boolean) => ReactNode);
+}) {
+  const { ref, revealed } = useScrollReveal<HTMLElement>({ initialVisible });
+
+  return (
+    <section
+      ref={ref}
+      className={`${className} reveal-section${revealed ? " is-revealed" : ""}`.trim()}
+    >
+      {typeof children === "function" ? children(revealed) : children}
+    </section>
   );
 }
 

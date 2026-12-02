@@ -1,3 +1,4 @@
+import type { StaticImageData } from "next/image";
 import avocado from "@/assets/avocado.jpg";
 import banana from "@/assets/banana.jpg";
 import strawberry from "@/assets/strawberry.jpg";
@@ -12,11 +13,25 @@ import freshMarket from "@/assets/fresh-market.jpg";
 import catVegetables from "@/assets/cat-vegetables.jpg";
 import catDairy from "@/assets/cat-dairy.jpg";
 
+export type ImageAsset = string | StaticImageData;
 type ImportedImage = string | { src: string };
 
 export function assetSrc(image: ImportedImage): string {
   return typeof image === "string" ? image : image.src;
 }
+
+export const productImageAssets: Record<string, ImageAsset> = {
+  avocado,
+  banana,
+  strawberry,
+  milk,
+  bread,
+  eggs,
+  tomato,
+  broccoli,
+  orange,
+  beverages,
+};
 
 export const productImages: Record<string, string> = {
   avocado: assetSrc(avocado),
@@ -29,6 +44,21 @@ export const productImages: Record<string, string> = {
   broccoli: assetSrc(broccoli),
   orange: assetSrc(orange),
   beverages: assetSrc(beverages),
+};
+
+export const categoryPhotographyAssets: Record<string, ImageAsset> = {
+  vegetables: catVegetables,
+  dairy: catDairy,
+  fruits: strawberry,
+  bakery: bread,
+  meat: tomato,
+  snacks: orange,
+  beverages,
+  grains: avocado,
+  spices: broccoli,
+  frozen: milk,
+  personal: banana,
+  household: freshMarket,
 };
 
 export const categoryPhotography: Record<string, string> = {
@@ -46,6 +76,11 @@ export const categoryPhotography: Record<string, string> = {
   household: assetSrc(freshMarket),
 };
 
+export const heroBannerAssets: Record<string, ImageAsset> = {
+  "fresh-market": freshMarket,
+  ...productImageAssets,
+};
+
 export const heroBannerImages: Record<string, string> = {
   "fresh-market": assetSrc(freshMarket),
   ...productImages,
@@ -53,4 +88,8 @@ export const heroBannerImages: Record<string, string> = {
 
 export function resolveBannerImage(image: string): string {
   return heroBannerImages[image] ?? (image || assetSrc(freshMarket));
+}
+
+export function resolveBannerAsset(image: string): ImageAsset {
+  return heroBannerAssets[image] ?? (image || freshMarket);
 }

@@ -1,9 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Leaf } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { resolveBannerImage } from "@/components/dovan/images";
+import { resolveBannerAsset } from "@/components/dovan/images";
 import type { HeroSlide } from "@/lib/dovan/cms";
 
 export function HeroCarousel({
@@ -26,29 +27,31 @@ export function HeroCarousel({
   if (!slide) return null;
 
   return (
-    <section className={`hero ${className}`.trim()} aria-label="Featured banner">
-      <div className="hero-slide">
-        <img
-          src={resolveBannerImage(slide.image)}
+    <section className={`hero hero--animated ${className}`.trim()} aria-label="Featured banner">
+      <div className="hero-slide" key={slide.id}>
+        <Image
+          src={resolveBannerAsset(slide.image)}
           alt={`${slide.titleLine1} ${slide.titleLine2} ${slide.highlight}`}
           width={1536}
           height={768}
-          fetchPriority="high"
+          sizes="100vw"
+          priority
+          className="hero-bg-image"
         />
         <div className="hero-copy">
           {slide.eyebrow && (
-            <div className="hero-eyebrow">
+            <div className="hero-eyebrow hero-enter hero-enter-1">
               <Leaf size={13} /> {slide.eyebrow}
             </div>
           )}
-          <h1>
+          <h1 className="hero-enter hero-enter-2">
             {slide.titleLine1}
             {(slide.titleLine2 || slide.highlight) && <br />}
             {slide.titleLine2} {slide.highlight && <span>{slide.highlight}</span>}
           </h1>
-          {slide.description && <p>{slide.description}</p>}
+          {slide.description && <p className="hero-enter hero-enter-3">{slide.description}</p>}
           {slide.ctaLabel && (
-            <Button asChild className="h-10 px-6 text-xs">
+            <Button asChild className="h-10 px-6 text-xs hero-enter hero-enter-4 hero-cta-btn">
               <Link href={slide.ctaHref || "/shop"}>
                 {slide.ctaLabel}
                 <ArrowRight size={15} />
