@@ -1,22 +1,86 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { HeroCarousel } from "@/components/dovan/hero-carousel";
 import { ProductGrid, SectionHeading, shopHref } from "@/components/dovan/shared";
 import { useDemo } from "@/lib/dovan/store";
-import { categories } from "@/lib/dovan/catalog";
-import { productImages } from "@/components/dovan/images";
+import { categoryPhotography } from "@/components/dovan/images";
 
-const categoryPictures: Record<string, string> = {
-  "Fruits & Vegetables": "broccoli",
-  "Dairy & Eggs": "eggs",
-  "Meat & Seafood": "tomato",
-  Bakery: "bread",
-  "Pantry Essentials": "orange",
-  Beverages: "beverages",
-  "Snacks & Sweets": "strawberry",
-  Household: "avocado",
-};
+const photoCategories = [
+  {
+    name: "Fruits & Vegetables",
+    image: "vegetables",
+    href: shopHref({ category: "Fruits & Vegetables" }),
+    accent: "mint",
+  },
+  {
+    name: "Dairy & Eggs",
+    image: "dairy",
+    href: shopHref({ category: "Dairy & Eggs" }),
+    accent: "cream",
+  },
+  {
+    name: "Fresh Fruits",
+    image: "fruits",
+    href: shopHref({ category: "Fruits & Vegetables" }),
+    accent: "peach",
+  },
+  {
+    name: "Bakery",
+    image: "bakery",
+    href: shopHref({ category: "Bakery" }),
+    accent: "lavender",
+  },
+  {
+    name: "Meat & Seafood",
+    image: "meat",
+    href: shopHref({ category: "Meat & Seafood" }),
+    accent: "peach",
+  },
+  {
+    name: "Snacks",
+    image: "snacks",
+    href: shopHref({ category: "Snacks & Sweets" }),
+    accent: "cream",
+  },
+  {
+    name: "Beverages",
+    image: "beverages",
+    href: shopHref({ category: "Beverages" }),
+    accent: "mint",
+  },
+  {
+    name: "Rice & Grains",
+    image: "grains",
+    href: shopHref({ category: "Pantry Essentials" }),
+    accent: "cream",
+  },
+  {
+    name: "Spices & Masalas",
+    image: "spices",
+    href: shopHref({ category: "Pantry Essentials" }),
+    accent: "peach",
+  },
+  {
+    name: "Frozen Foods",
+    image: "frozen",
+    href: shopHref({ category: "Dairy & Eggs" }),
+    accent: "lavender",
+  },
+  {
+    name: "Personal Care",
+    image: "personal",
+    href: shopHref({ category: "Household" }),
+    accent: "lavender",
+  },
+  {
+    name: "Household Essentials",
+    image: "household",
+    href: shopHref({ category: "Household" }),
+    accent: "mint",
+  },
+] as const;
 
 export function HomeView() {
   const { products, heroSlides } = useDemo();
@@ -29,24 +93,26 @@ export function HomeView() {
       <main className="container-dovan">
         <section className="category-section">
           <SectionHeading title="Shop by category" />
-          <div className="categories-grid categories-scroll">
-            {categories.map((cat) => {
-              const pic = categoryPictures[cat] ?? "broccoli";
-              return (
-                <Link className="category-tile" key={cat} href={shopHref({ category: cat })}>
-                  <div className="category-image">
-                    <img
-                      src={productImages[pic]}
-                      alt={cat}
-                      loading="lazy"
-                      width={90}
-                      height={90}
-                    />
-                  </div>
-                  {cat}
-                </Link>
-              );
-            })}
+          <div className="cat-photo-grid">
+            {photoCategories.map(({ name, image, href, accent }) => (
+              <Link className={`cat-photo-card cat-photo-card--${accent}`} key={name} href={href}>
+                <img
+                  src={categoryPhotography[image]}
+                  alt={name}
+                  loading="lazy"
+                  decoding="async"
+                  width={320}
+                  height={200}
+                />
+                <div className="cat-photo-overlay" aria-hidden="true" />
+                <div className="cat-photo-content">
+                  <h3>{name}</h3>
+                  <span className="cat-photo-arrow" aria-hidden="true">
+                    <ArrowRight size={13} strokeWidth={2.2} />
+                  </span>
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
 

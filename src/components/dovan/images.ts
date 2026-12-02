@@ -9,6 +9,8 @@ import broccoli from "@/assets/broccoli.jpg";
 import orange from "@/assets/orange.jpg";
 import beverages from "@/assets/beverages.jpg";
 import freshMarket from "@/assets/fresh-market.jpg";
+import catVegetables from "@/assets/cat-vegetables.jpg";
+import catDairy from "@/assets/cat-dairy.jpg";
 
 type ImportedImage = string | { src: string };
 
@@ -27,6 +29,21 @@ export const productImages: Record<string, string> = {
   broccoli: assetSrc(broccoli),
   orange: assetSrc(orange),
   beverages: assetSrc(beverages),
+};
+
+export const categoryPhotography: Record<string, string> = {
+  vegetables: assetSrc(catVegetables),
+  dairy: assetSrc(catDairy),
+  fruits: assetSrc(strawberry),
+  bakery: assetSrc(bread),
+  meat: assetSrc(tomato),
+  snacks: assetSrc(orange),
+  beverages: assetSrc(beverages),
+  grains: assetSrc(avocado),
+  spices: assetSrc(broccoli),
+  frozen: assetSrc(milk),
+  personal: assetSrc(banana),
+  household: assetSrc(freshMarket),
 };
 
 export const heroBannerImages: Record<string, string> = {
